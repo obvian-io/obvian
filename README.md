@@ -1,8 +1,25 @@
 # Obvian
 
-AI agent orchestration using Petri nets.
+**Petri net-based orchestration for reliable agentic workflows.**
 
-Obvian lets you model agent workflows as Petri nets — a well-understood formalism for concurrent systems. Agents have capabilities, tasks have requirements, and the engine matches them automatically as the workflow executes.
+Obvian models agent workflows as Petri nets — a mathematical formalism for concurrent systems with decades of theoretical foundation. This gives you formal guarantees that ad-hoc state machines and graph-based frameworks cannot: deadlock-freedom, liveness, boundedness, and verifiable invariants — all checked *before* your workflow runs.
+
+## Why Petri Nets?
+
+Current agent orchestration frameworks (LangGraph, CrewAI, Temporal) verify correctness empirically through testing. Obvian verifies it analytically through formal methods:
+
+- **Deadlock detection** before deployment, not at runtime
+- **Liveness guarantees** — no workflow component gets permanently stuck
+- **Boundedness analysis** — resource consumption stays within limits
+- **Custom invariants** — "human approval precedes any payment", "at most 3 concurrent API calls"
+
+## Features
+
+- **Verification engine** — static analysis of workflow properties via reachability graph exploration
+- **Human-in-the-loop** — model human decision points with timeouts, escalation, and context preservation
+- **Durable execution** — PostgreSQL persistence with crash recovery
+- **Agent capability matching** — agents have capabilities, tasks have requirements, the engine matches automatically
+- **Evaluation framework** — comparative benchmarking against other orchestration frameworks
 
 ## Install
 
@@ -15,55 +32,45 @@ pip install -e ".[dev]"
 ```python
 from obvian import PetriNet, Agent, Task, WorkflowEngine
 
-# 1. Define the workflow as a Petri net
+# Define the workflow as a Petri net
 net = PetriNet("my_pipeline")
 net.add_place("input", tokens=1)
 net.add_place("output")
 net.add_transition("process", inputs=["input"], outputs=["output"])
 
-# 2. Create an agent with capabilities
+# Create an agent with capabilities
 agent = Agent("worker", capabilities={"process"})
 agent.register("process", lambda task: f"processed: {task.payload}")
 
-# 3. Create a task with requirements
+# Create a task and run
 task = Task("my_task", requirements={"process"}, payload={"data": [1, 2, 3]})
-
-# 4. Run the workflow
 engine = WorkflowEngine(net)
 engine.add_agent(agent)
 engine.add_task("process", task)
 engine.run()
-
-print(task.result)  # "processed: {'data': [1, 2, 3]}"
 ```
 
-## Concepts
-
-- **Place** — holds tokens representing state (e.g., "data is ready", "processing complete")
-- **Transition** — fires when input places have tokens; can have guard conditions and actions
-- **PetriNet** — the workflow graph connecting places and transitions
-- **Agent** — has capabilities and handlers; executes tasks it's qualified for
-- **Task** — a unit of work with requirements that get matched to agent capabilities
-- **WorkflowEngine** — drives execution, dispatching tasks to agents as transitions fire
-
-## Async Support
+## Verification
 
 ```python
-import asyncio
+from obvian.verification import VerificationEngine
 
-async def main():
-    # ... set up net, agents, tasks ...
-    result = await engine.run_async()
+verifier = VerificationEngine(net)
+result = verifier.verify()
 
-asyncio.run(main())
+print(result.is_deadlock_free)  # True
+print(result.is_live)           # True
+print(result.is_bounded)        # True
 ```
 
 ## Examples
 
-Run the data pipeline example:
-
 ```bash
-python examples/data_pipeline.py
+python examples/data_pipeline.py        # Basic multi-stage pipeline
+python examples/verified_workflow.py     # Workflow with formal verification
+python examples/human_workflow.py        # Human-in-the-loop patterns
+python examples/benchmark_example.py     # Comparative evaluation
+python examples/paper_demo.py            # Full paper demonstration
 ```
 
 ## Tests
@@ -71,6 +78,13 @@ python examples/data_pipeline.py
 ```bash
 pytest tests/ -v
 ```
+
+## Paper
+
+> **Petri Net-Based Orchestration for Reliable Agentic Workflows**
+> Rishabh Pathak, June 2026
+>
+> *arXiv preprint (forthcoming)*
 
 ## License
 
