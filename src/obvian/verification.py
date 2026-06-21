@@ -192,15 +192,28 @@ class PetriNetVerifier:
     
     def _is_terminal_marking(self, marking: Marking) -> bool:
         """Check if marking represents a terminal state."""
+        if not self.net.transitions:
+            return True
+
         marking_dict = marking.to_dict(self.place_names)
-        
+
         # Look for places marked as terminal in metadata
         for place_name, place in self.net.places.items():
             if place.metadata.get('terminal', False) and marking_dict[place_name] > 0:
                 return True
-        
-        # If no explicit terminal places, any marking with tokens is potentially terminal
-        return False
+
+        # If no explicit terminal places, treat as terminal if all tokens
+        # are in sink places (places with no outgoing transitions)
+        places_with_tokens = {p for p, t in marking_dict.items() if t > 0}
+        if not places_with_tokens:
+            return True
+
+        places_with_outgoing = set()
+        for transition in self.net.transitions.values():
+            for ip in transition.input_places:
+                places_with_outgoing.add(ip.name)
+
+        return places_with_tokens.isdisjoint(places_with_outgoing)
     
     def _restore_marking(self, marking: Marking) -> None:
         """Restore the network to the specified marking."""
@@ -215,34 +228,49 @@ class PetriNetVerifier:
 
 def verify_workflow(net: PetriNet, max_markings: int = 1000) -> VerificationResult:
     """Convenience function to verify a Petri net workflow."""
-    verifier = PetriNetVerifier(net, max_markings)
-    return verifier.verify()
+    saved = net.marking()
+    try:
+        verifier = PetriNetVerifier(net, max_markings)
+        return verifier.verify()
+    finally:
+        for name, place in net.places.items():
+            place.tokens = saved.get(name, 0)
 
 
 # Property checking helpers
 def check_invariant(net: PetriNet, invariant_check: callable, max_markings: int = 1000) -> bool:
     """Check if an invariant holds across all reachable markings."""
-    verifier = PetriNetVerifier(net, max_markings)
-    reachable, _ = verifier._generate_reachability_graph()
-    
-    for marking in reachable:
-        verifier._restore_marking(marking)
-        if not invariant_check(net.marking()):
-            return False
-    
-    return True
+    saved = net.marking()
+    try:
+        verifier = PetriNetVerifier(net, max_markings)
+        reachable, _ = verifier._generate_reachability_graph()
+
+        for marking in reachable:
+            verifier._restore_marking(marking)
+            if not invariant_check(net.marking()):
+                return False
+
+        return True
+    finally:
+        for name, place in net.places.items():
+            place.tokens = saved.get(name, 0)
 
 
 def find_invariant_violations(net: PetriNet, invariant_check: callable, max_markings: int = 1000) -> List[Dict[str, int]]:
     """Find all markings where an invariant is violated."""
-    verifier = PetriNetVerifier(net, max_markings)
-    reachable, _ = verifier._generate_reachability_graph()
-    violations = []
-    
-    for marking in reachable:
-        verifier._restore_marking(marking)
-        current_marking = net.marking()
-        if not invariant_check(current_marking):
-            violations.append(current_marking)
-    
-    return violations
+    saved = net.marking()
+    try:
+        verifier = PetriNetVerifier(net, max_markings)
+        reachable, _ = verifier._generate_reachability_graph()
+        violations = []
+
+        for marking in reachable:
+            verifier._restore_marking(marking)
+            current_marking = net.marking()
+            if not invariant_check(current_marking):
+                violations.append(current_marking)
+
+        return violations
+    finally:
+        for name, place in net.places.items():
+            place.tokens = saved.get(name, 0)

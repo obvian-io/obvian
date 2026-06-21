@@ -33,16 +33,16 @@ class TestPetriNetVerifier:
         net.add_place("fork_1", tokens=1)
         net.add_place("fork_2", tokens=1)
         
+        net.add_place("p1_has_f1")
+        net.add_place("p1_eating")
+        net.add_place("p2_has_f2")
+        net.add_place("p2_eating")
+
         # Each philosopher tries to get both forks
         net.add_transition("p1_get_f1", inputs=["philosopher_1", "fork_1"], outputs=["p1_has_f1"])
-        net.add_place("p1_has_f1")
         net.add_transition("p1_get_f2", inputs=["p1_has_f1", "fork_2"], outputs=["p1_eating"])
-        net.add_place("p1_eating")
-        
         net.add_transition("p2_get_f2", inputs=["philosopher_2", "fork_2"], outputs=["p2_has_f2"])
-        net.add_place("p2_has_f2")
         net.add_transition("p2_get_f1", inputs=["p2_has_f2", "fork_1"], outputs=["p2_eating"])
-        net.add_place("p2_eating")
         
         result = verify_workflow(net)
         

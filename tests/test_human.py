@@ -85,9 +85,10 @@ class TestHumanTransition:
             assigned_to=approval_place.assigned_to
         )
         
+        task.status = HumanTaskStatus.NOTIFIED
         gateway.tasks[task.id] = task
         gateway.place_to_task[approval_place.name] = task.id
-        
+
         # Complete task with approve response
         gateway.respond(task.id, "approve", "test_user")
         
